@@ -77,6 +77,40 @@ def iso_now():
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+# ---------------------------------------------------------------------------
+# Startup seed — recreated on every boot so a restart never loses the keys.
+# Override with env: SEED_PACKAGE_ID, SEED_PACKAGE_TOKEN, SEED_LICENSES
+# (SEED_LICENSES format: "KEY1,KEY2:HWID2,KEY3" — ":HWID" binds a key).
+# ---------------------------------------------------------------------------
+def _seed_on_boot():
+    pkg_id = os.environ.get("SEED_PACKAGE_ID", "PKG-DEMO-0001")
+    token = os.environ.get("SEED_PACKAGE_TOKEN", "IYED-TOKEN-0001")
+    if pkg_id not in packages:
+        packages[pkg_id] = {
+            "id": pkg_id, "token_hash": sha256(token), "name": "Demo Package",
+            "active": True, "created_at": iso_now(),
+        }
+    specs = os.environ.get(
+        "SEED_LICENSES", "IYED,DEMO-ACTIVE-0001,DEMO-BOUND-0001:DEMO-HWID-001"
+    ).split(",")
+    for spec in specs:
+        parts = [s.strip() for s in spec.split(":")]
+        key = parts[0]
+        if not key or key in licenses:
+            continue
+        licenses[key] = {
+            "package_id": pkg_id,
+            "hwid": sha256(parts[1]) if len(parts) > 1 and parts[1] else None,
+            "status": "active", "expires_at": None,
+            "created_at": iso_now(), "last_seen": None,
+        }
+    save_json(PACKAGES_FILE, packages)
+    save_json(LICENSES_FILE, licenses)
+
+
+_seed_on_boot()
+
+
 def log(line):
     entry = f"[{iso_now()}] {line}\n"
     with _lock:

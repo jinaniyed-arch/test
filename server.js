@@ -50,6 +50,41 @@ function persistLicenses() { saveJSON(LICENSES_FILE, licenses); }
 // ---------------------------------------------------------------------------
 function sha256(s) { return crypto.createHash('sha256').update(String(s)).digest('hex'); }
 function nowISO() { return new Date().toISOString(); }
+
+// ---------------------------------------------------------------------------
+// Startup seed — recreated on every boot so a restart never loses the keys.
+// Override with env: SEED_PACKAGE_ID, SEED_PACKAGE_TOKEN, SEED_LICENSES
+// (SEED_LICENSES format: "KEY1,KEY2:HWID2,KEY3" — ":HWID" binds a key).
+// ---------------------------------------------------------------------------
+(function seedOnBoot() {
+  const id = process.env.SEED_PACKAGE_ID || 'PKG-DEMO-0001';
+  const token = process.env.SEED_PACKAGE_TOKEN || 'IYED-TOKEN-0001';
+  if (!packages[id]) {
+    packages[id] = {
+      id,
+      token_hash: sha256(token),
+      name: 'Demo Package',
+      active: true,
+      created_at: nowISO(),
+    };
+  }
+  const specs = (process.env.SEED_LICENSES || 'IYED,DEMO-ACTIVE-0001,DEMO-BOUND-0001:DEMO-HWID-001').split(',');
+  for (const spec of specs) {
+    const [key, hwid] = spec.split(':').map((s) => s.trim());
+    if (!key || licenses[key]) continue;
+    licenses[key] = {
+      package_id: id,
+      hwid: hwid ? sha256(hwid) : null,
+      status: 'active',
+      expires_at: null,
+      created_at: nowISO(),
+      last_seen: null,
+    };
+  }
+  persistPackages();
+  persistLicenses();
+})();
+
 function log(line) {
   const entry = `[${nowISO()}] ${line}\n`;
   fs.appendFileSync(LOG_FILE, entry, 'utf8');

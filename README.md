@@ -45,6 +45,18 @@ All require `X-Admin-Token` header.
 | `/api/admin/license/revoke` | POST | body `license_key` |
 | `/api/admin/state` | GET | dump packages and licenses |
 
+## Auto-seed on boot
+
+Both variants recreate the package and licenses at startup, so a restart never loses the keys. Defaults:
+
+| env var | default |
+|---|---|
+| `SEED_PACKAGE_ID` | `PKG-DEMO-0001` |
+| `SEED_PACKAGE_TOKEN` | `IYED-TOKEN-0001` |
+| `SEED_LICENSES` | `IYED,DEMO-ACTIVE-0001,DEMO-BOUND-0001:DEMO-HWID-001` |
+
+`SEED_LICENSES` is a comma-separated list; `:HWID` binds a key to a machine. Existing keys are never overwritten.
+
 ## Notes
 
-Python 3.12 standard library only; Node variant needs Node 18+. Replay cache is in-memory, pruned every 60s. Stores are atomic JSON rewrites. No TLS terminator included — put it behind a reverse proxy for HTTPS. `required: <valid package_id/package_token pair>` for verifying against the live origin; the seed pair only works against this clone.
+Python 3.12 standard library only; Node variant needs Node 18+. Replay cache is in-memory, pruned every 60s. Stores are atomic JSON rewrites. No TLS terminator included — put it behind a reverse proxy for HTTPS. `required: <valid package_id/package_token pair>` for verifying against the live origin; the seed pair only works against this clone. The Render deployment must be redeployed after editing `server.js` for the auto-seed to take effect there.
