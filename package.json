@@ -1,0 +1,15 @@
+{
+  "name": "mygold-verify-clone",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone clone of POST /api/public/verify with package auth, HWID binding, and admin endpoints.",
+  "main": "server.js",
+  "scripts": {
+    "seed": "node seed.js",
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
