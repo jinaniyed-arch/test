@@ -152,13 +152,14 @@ function authenticate(req) {
   if (!checkReplay(req)) {
     return { err: 'requisição expirada ou repetida', status: 401 };
   }
-  return { pkg };
+  return { pkg, id };
 }
 
 // ---------------------------------------------------------------------------
 // Verification logic
 // ---------------------------------------------------------------------------
-function verify(pkg, body) {
+function verify(pkg, body, packageId) {
+  const pkgId = packageId || pkg.id;
   const hwid = body.hwid || body.hwid_hash || body.machine_id;
   if (!hwid) {
     return { status: 400, obj: { error: 'hwid é obrigatório', success: false } };
@@ -171,7 +172,7 @@ function verify(pkg, body) {
     if (!lic) {
       return { status: 200, obj: { success: false, valid: false, reason: 'license_not_found' } };
     }
-    if (lic.package_id !== pkg.id && lic.package_id !== '*') {
+    if (lic.package_id !== pkgId && lic.package_id !== '*') {
       return { status: 200, obj: { success: false, valid: false, reason: 'package_mismatch' } };
     }
     if (lic.status === 'revoked') {
@@ -202,7 +203,7 @@ function verify(pkg, body) {
 
   // HWID-only lookup across licenses bound to this package.
   const match = Object.entries(licenses).find(
-    ([, l]) => l.hwid === hwidHash && (l.package_id === pkg.id || l.package_id === '*')
+    ([, l]) => l.hwid === hwidHash && (l.package_id === pkgId || l.package_id === '*')
   );
   if (!match) {
     return { status: 200, obj: { success: false, valid: false, reason: 'no_license_for_hwid' } };
@@ -264,7 +265,7 @@ const server = http.createServer(async (req, res) => {
       json(res, auth.status, { error: auth.err, success: false });
       return;
     }
-    const result = verify(auth.pkg, body);
+    const result = verify(auth.pkg, body, auth.id);
     log(`VERIFY ip=${req.socket.remoteAddress} pkg=${req.headers['x-package-id']} hwid=${body.hwid || body.hwid_hash || '-'} valid=${result.obj.valid}`);
     json(res, result.status, result.obj);
     return;
@@ -286,7 +287,7 @@ const server = http.createServer(async (req, res) => {
     try { body = await readBody(req); } catch (_) { json(res, 400, { error: 'invalid json' }); return; }
     const id = body.id || crypto.randomBytes(8).toString('hex');
     const token = body.token || crypto.randomBytes(24).toString('base64url');
-    packages[id] = { token_hash: sha256(token), name: body.name || '', active: true, created_at: nowISO() };
+    packages[id] = { id, token_hash: sha256(token), name: body.name || '', active: true, created_at: nowISO() };
     persistPackages();
     json(res, 200, { success: true, package_id: id, package_token: token });
     return;
